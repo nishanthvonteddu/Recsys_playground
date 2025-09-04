@@ -117,7 +117,7 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
 
     // Update simulation
     simulation.nodes(nodes as any);
-    simulation.force("link")?.links(links);
+    (simulation.force("link") as any)?.links(links);
     simulation.on("tick", () => {
       link
         .attr("x1", (d: any) => d.source.x)

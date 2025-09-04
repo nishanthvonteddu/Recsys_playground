@@ -50,13 +50,13 @@ const HybridRecommender: React.FC<HybridRecommenderProps> = ({
   const getTopRecommendations = (userIndex: number, topN: number = 3) => {
     const scores = getRecommendationScores(userIndex);
     const recommendations = scores.blended
-      .map((score, index) => ({
+      .map((score: number, index: number) => ({
         genre: genres[index],
         score: score,
         collaborative: scores.collaborative[index] || 0,
         content: scores.content[index] || 0,
       }))
-      .sort((a, b) => b.score - a.score)
+      .sort((a: any, b: any) => b.score - a.score)
       .slice(0, topN);
 
     return recommendations;
@@ -126,7 +126,7 @@ const HybridRecommender: React.FC<HybridRecommenderProps> = ({
                 <div key={userIndex} className="user-recommendation">
                   <h5>{user}</h5>
                   <div className="recommendation-list">
-                    {recommendations.map((rec, index) => (
+                    {recommendations.map((rec: any, index: number) => (
                       <div key={index} className="recommendation-item">
                         <div className="genre-name">{rec.genre}</div>
                         <div className="score-breakdown">
