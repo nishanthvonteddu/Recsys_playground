@@ -42,9 +42,9 @@ def collaborative_filtering(matrix: np.ndarray) -> Dict[str, Any]:
     top_similar_users = {}
     for i in range(len(user_similarity)):
         # Get indices sorted by similarity (excluding self)
-        similar_indices = np.argsort(user_similarity[i])[::-1][1:6]  # Top 5
-        top_similar_users[f"user_{i+1}"] = {
-            "similar_users": [f"user_{idx+1}" for idx in similar_indices],
+        similar_indices = np.argsort(user_similarity[i])[::-1][1:4]  # Top 3 (since we only have 5 users)
+        top_similar_users[f"user_{chr(65+i)}"] = {  # A, B, C, D, E
+            "similar_users": [f"user_{chr(65+idx)}" for idx in similar_indices],
             "similarities": user_similarity[i][similar_indices].tolist()
         }
     
@@ -133,8 +133,8 @@ async def calculate_recommendations(data: UserItemMatrix):
     """Main endpoint that calculates all recommendation algorithms"""
     try:
         # Validate matrix dimensions
-        if len(data.matrix) != 10 or any(len(row) != 5 for row in data.matrix):
-            raise HTTPException(status_code=400, detail="Matrix must be 10x5")
+        if len(data.matrix) != 5 or any(len(row) != 5 for row in data.matrix):
+            raise HTTPException(status_code=400, detail="Matrix must be 5x5")
         
         # Convert to numpy array
         matrix = preprocess_matrix(data.matrix)
@@ -165,48 +165,33 @@ async def get_scenarios():
             "name": "The Popularity Bias",
             "description": "Most users like popular genres, creating a bias toward mainstream content",
             "matrix": [
-                [5, 4, 3, 2, 1],  # User 1: Loves Action, likes Comedy, etc.
-                [4, 5, 4, 3, 2],  # User 2: Loves Comedy, likes Action
-                [3, 4, 5, 4, 3],  # User 3: Loves Drama
-                [2, 3, 4, 5, 4],  # User 4: Loves Sci-Fi
-                [1, 2, 3, 4, 5],  # User 5: Loves Horror
-                [5, 3, 2, 1, 1],  # User 6: Action fan
-                [3, 5, 3, 2, 2],  # User 7: Comedy fan
-                [2, 3, 5, 3, 2],  # User 8: Drama fan
-                [1, 2, 3, 5, 3],  # User 9: Sci-Fi fan
-                [1, 1, 2, 3, 5]   # User 10: Horror fan
+                [5, 4, 3, 2, 1],  # User A: Loves Action, likes Comedy, etc.
+                [4, 5, 4, 3, 2],  # User B: Loves Comedy, likes Action
+                [3, 4, 5, 4, 3],  # User C: Loves Drama
+                [2, 3, 4, 5, 4],  # User D: Loves Sci-Fi
+                [1, 2, 3, 4, 5]   # User E: Loves Horror
             ]
         },
         "niche_community": {
             "name": "The Niche Community",
             "description": "Small groups with very specific tastes, creating niche communities",
             "matrix": [
-                [5, 1, 1, 1, 1],  # User 1: Pure Action fan
-                [1, 5, 1, 1, 1],  # User 2: Pure Comedy fan
-                [1, 1, 5, 1, 1],  # User 3: Pure Drama fan
-                [1, 1, 1, 5, 1],  # User 4: Pure Sci-Fi fan
-                [1, 1, 1, 1, 5],  # User 5: Pure Horror fan
-                [5, 2, 1, 1, 1],  # User 6: Action + slight Comedy
-                [2, 5, 2, 1, 1],  # User 7: Comedy + slight Action/Drama
-                [1, 2, 5, 2, 1],  # User 8: Drama + slight Comedy/Sci-Fi
-                [1, 1, 2, 5, 2],  # User 9: Sci-Fi + slight Drama/Horror
-                [1, 1, 1, 2, 5]   # User 10: Horror + slight Sci-Fi
+                [5, 1, 1, 1, 1],  # User A: Pure Action fan
+                [1, 5, 1, 1, 1],  # User B: Pure Comedy fan
+                [1, 1, 5, 1, 1],  # User C: Pure Drama fan
+                [1, 1, 1, 5, 1],  # User D: Pure Sci-Fi fan
+                [1, 1, 1, 1, 5]   # User E: Pure Horror fan
             ]
         },
         "default_seed": {
             "name": "Default Seed",
             "description": "Balanced dataset with interesting patterns for demonstration",
             "matrix": [
-                [4, 3, 2, 5, 1],  # User 1: Sci-Fi lover
-                [3, 4, 5, 2, 1],  # User 2: Drama lover
-                [2, 5, 3, 1, 4],  # User 3: Comedy + Horror
-                [5, 2, 1, 4, 3],  # User 4: Action + Sci-Fi
-                [1, 3, 4, 2, 5],  # User 5: Horror lover
-                [3, 4, 2, 5, 1],  # User 6: Comedy + Sci-Fi
-                [4, 1, 5, 3, 2],  # User 7: Action + Drama
-                [2, 5, 4, 1, 3],  # User 8: Comedy + Drama
-                [5, 1, 2, 4, 3],  # User 9: Action + Sci-Fi
-                [1, 4, 3, 2, 5]   # User 10: Comedy + Horror
+                [4, 3, 2, 5, 1],  # User A: Sci-Fi lover
+                [3, 4, 5, 2, 1],  # User B: Drama lover
+                [2, 5, 3, 1, 4],  # User C: Comedy + Horror
+                [5, 2, 1, 4, 3],  # User D: Action + Sci-Fi
+                [1, 3, 4, 2, 5]   # User E: Horror lover
             ]
         }
     }

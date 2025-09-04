@@ -120,7 +120,7 @@ const HybridRecommender: React.FC<HybridRecommenderProps> = ({
         <div className="recommendations-demo">
           <h4>Top Recommendations by User</h4>
           <div className="user-recommendations">
-            {users.slice(0, 5).map((user, userIndex) => {
+            {users.map((user, userIndex) => {
               const recommendations = getTopRecommendations(userIndex, 3);
               return (
                 <div key={userIndex} className="user-recommendation">

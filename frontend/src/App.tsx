@@ -8,16 +8,11 @@ import { calculateRecommendations, getScenarios } from './services/api';
 
 const App: React.FC = () => {
   const [matrix, setMatrix] = useState<UserItemMatrixData>([
-    [4, 3, 2, 5, 1],  // User 1: Sci-Fi lover
-    [3, 4, 5, 2, 1],  // User 2: Drama lover
-    [2, 5, 3, 1, 4],  // User 3: Comedy + Horror
-    [5, 2, 1, 4, 3],  // User 4: Action + Sci-Fi
-    [1, 3, 4, 2, 5],  // User 5: Horror lover
-    [3, 4, 2, 5, 1],  // User 6: Comedy + Sci-Fi
-    [4, 1, 5, 3, 2],  // User 7: Action + Drama
-    [2, 5, 4, 1, 3],  // User 8: Comedy + Drama
-    [5, 1, 2, 4, 3],  // User 9: Action + Sci-Fi
-    [1, 4, 3, 2, 5]   // User 10: Comedy + Horror
+    [4, 3, 2, 5, 1],  // User A: Sci-Fi lover
+    [3, 4, 5, 2, 1],  // User B: Drama lover
+    [2, 5, 3, 1, 4],  // User C: Comedy + Horror
+    [5, 2, 1, 4, 3],  // User D: Action + Sci-Fi
+    [1, 3, 4, 2, 5]   // User E: Horror lover
   ]);
   
   const [recSysData, setRecSysData] = useState<RecSysData | null>(null);
@@ -26,7 +21,7 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const genres = ['Action', 'Comedy', 'Drama', 'Sci-Fi', 'Horror'];
-  const users = Array.from({ length: 10 }, (_, i) => `User ${i + 1}`);
+  const users = ['User A', 'User B', 'User C', 'User D', 'User E'];
 
   // Calculate recommendations whenever matrix changes
   useEffect(() => {

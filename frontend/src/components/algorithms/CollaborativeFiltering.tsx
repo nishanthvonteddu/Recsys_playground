@@ -58,7 +58,7 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
 
     // Prepare nodes
     const nodes = users.map((user, index) => ({
-      id: `user_${index + 1}`,
+      id: `user_${String.fromCharCode(65 + index)}`, // A, B, C, D, E
       label: user,
       index: index,
       isSelected: selectedUser === index,
@@ -67,12 +67,12 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
     // Prepare links based on similarity
     const links: any[] = [];
     if (selectedUser !== null) {
-      const topSimilar = data.top_similar_users[`user_${selectedUser + 1}`];
+      const userKey = `user_${String.fromCharCode(65 + selectedUser)}`;
+      const topSimilar = data.top_similar_users[userKey];
       if (topSimilar) {
         topSimilar.similar_users.slice(0, kValue).forEach((similarUser, index) => {
-          const targetIndex = parseInt(similarUser.split('_')[1]) - 1;
           links.push({
-            source: `user_${selectedUser + 1}`,
+            source: userKey,
             target: similarUser,
             similarity: topSimilar.similarities[index],
           });
@@ -138,7 +138,7 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
   const getSelectedUserInfo = () => {
     if (selectedUser === null) return null;
     
-    const userKey = `user_${selectedUser + 1}`;
+    const userKey = `user_${String.fromCharCode(65 + selectedUser)}`;
     const userData = data.top_similar_users[userKey];
     
     if (!userData) return null;
