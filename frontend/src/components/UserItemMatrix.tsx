@@ -31,15 +31,22 @@ const UserItemMatrix: React.FC<UserItemMatrixProps> = ({
   };
 
   const getCellColor = (value: number | null): string => {
-    if (value === null) return '#f0f0f0';
+    if (value === null) return '#f8fafc';
     const intensity = (value - 1) / 4; // Normalize to 0-1
-    const hue = 120 * intensity; // Green to red gradient
-    return `hsl(${hue}, 70%, 50%)`;
+    // Modern gradient: purple to blue to green
+    if (intensity < 0.33) return `hsl(280, 60%, ${85 - intensity * 20}%)`;
+    if (intensity < 0.66) return `hsl(220, 70%, ${75 - intensity * 15}%)`;
+    return `hsl(160, 60%, ${65 - intensity * 10}%)`;
   };
 
   const getCellTextColor = (value: number | null): string => {
-    if (value === null) return '#666';
-    return value <= 2 ? '#fff' : '#000';
+    if (value === null) return '#94a3b8';
+    return value <= 2 ? '#ffffff' : '#1e293b';
+  };
+
+  const getBarWidth = (value: number | null): string => {
+    if (value === null) return '0%';
+    return `${((value - 1) / 4) * 100}%`;
   };
 
   return (
@@ -65,41 +72,71 @@ const UserItemMatrix: React.FC<UserItemMatrixProps> = ({
       </div>
       
       <div className="matrix-container">
-        <table className="matrix-table">
-          <thead>
-            <tr>
-              <th></th>
-              {genres.map((genre, index) => (
-                <th key={index} className="genre-header">
-                  {genre}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {matrix.map((row, userIndex) => (
-              <tr key={userIndex}>
-                <td className="user-label">{users[userIndex]}</td>
-                {row.map((value, genreIndex) => (
-                  <td key={genreIndex} className="matrix-cell">
+        <div className="matrix-grid">
+          {/* Header Row */}
+          <div className="matrix-header">
+            <div className="header-cell user-header"></div>
+            {genres.map((genre, index) => (
+              <div key={index} className="header-cell genre-header">
+                <span className="genre-name">{genre}</span>
+                <div className="genre-icon">
+                  {index === 0 && '🎬'}
+                  {index === 1 && '😄'}
+                  {index === 2 && '🎭'}
+                  {index === 3 && '🚀'}
+                  {index === 4 && '👻'}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Data Rows */}
+          {matrix.map((row, userIndex) => (
+            <div key={userIndex} className="matrix-row">
+              <div className="user-cell">
+                <div className="user-avatar">
+                  {users[userIndex].split(' ')[1]}
+                </div>
+                <span className="user-name">{users[userIndex]}</span>
+              </div>
+              {row.map((value, genreIndex) => (
+                <div key={genreIndex} className="rating-cell">
+                  <div className="rating-container">
+                    <div className="rating-bar">
+                      <div 
+                        className="bar-fill"
+                        style={{ 
+                          width: getBarWidth(value),
+                          backgroundColor: getCellColor(value)
+                        }}
+                      ></div>
+                    </div>
                     <input
                       type="number"
                       min="1"
                       max="5"
                       value={value || ''}
                       onChange={(e) => handleCellChange(userIndex, genreIndex, e.target.value)}
-                      className="cell-input"
-                      style={{
-                        backgroundColor: getCellColor(value),
-                        color: getCellTextColor(value),
-                      }}
+                      className="rating-input"
+                      placeholder="?"
                     />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                    <div className="rating-stars">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          className={`star ${value && star <= value ? 'active' : ''}`}
+                          onClick={() => handleCellChange(userIndex, genreIndex, star.toString())}
+                        >
+                          ★
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
       
       <div className="matrix-legend">
