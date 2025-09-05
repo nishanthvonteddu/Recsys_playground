@@ -19,9 +19,10 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('collaborative');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [targetUser, setTargetUser] = useState<number>(0);
 
   const genres = ['Action', 'Comedy', 'Drama', 'Sci-Fi', 'Horror'];
-  const users = ['User A', 'User B', 'User C', 'User D', 'User E'];
+  const users = ['Adam', 'Bella', 'Charlie', 'Diana', 'Ethan'];
 
   // Calculate recommendations whenever matrix changes
   useEffect(() => {
@@ -29,7 +30,7 @@ const App: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const data = await calculateRecommendations(matrix);
+        const data = await calculateRecommendations(matrix, targetUser);
         setRecSysData(data);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'An error occurred');
@@ -39,7 +40,7 @@ const App: React.FC = () => {
     };
 
     fetchRecommendations();
-  }, [matrix]);
+  }, [matrix, targetUser]);
 
   const handleMatrixChange = (newMatrix: UserItemMatrixData) => {
     setMatrix(newMatrix);
@@ -73,6 +74,19 @@ const App: React.FC = () => {
           <div className="left-panel">
             <div className="matrix-section">
               <h2>User-Item Matrix</h2>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                <label htmlFor="target-user" style={{ fontWeight: 600 }}>Target User:</label>
+                <select
+                  id="target-user"
+                  value={targetUser}
+                  onChange={(e) => setTargetUser(parseInt(e.target.value))}
+                  style={{ padding: '6px 10px', borderRadius: 8 }}
+                >
+                  {users.map((u, i) => (
+                    <option key={i} value={i}>{u}</option>
+                  ))}
+                </select>
+              </div>
               <UserItemMatrix
                 matrix={matrix}
                 genres={genres}
@@ -94,6 +108,7 @@ const App: React.FC = () => {
                 matrix={matrix}
                 genres={genres}
                 users={users}
+                
               />
             </div>
           </div>
@@ -105,6 +120,7 @@ const App: React.FC = () => {
               matrix={matrix}
               genres={genres}
               users={users}
+              onMatrixChange={handleMatrixChange}
             />
           </div>
         </div>

@@ -45,16 +45,40 @@ const ContentBasedFiltering: React.FC<ContentBasedFilteringProps> = ({
     const innerWidth = width - margin.left - margin.right;
     const innerHeight = height - margin.top - margin.bottom;
 
-    // Perform PCA-like dimensionality reduction for visualization
+    // Perform projection that adapts to selected distance metric
     const userProfiles = data.user_genre_matrix;
-    
-    // Simple 2D projection (this is a simplified version of PCA)
+
+    const projectPoint = (p: number[]) => {
+      const [a, c, d, s, h] = [p[0], p[1], p[2], p[3], p[4]];
+      if (distanceMetric === 'euclidean') {
+        const mean = (a + c + d + s + h) / 5;
+        const aa = a - mean, cc = c - mean, dd = d - mean, ss = s - mean, hh = h - mean;
+        return {
+          x: aa + 0.6 * cc - 0.4 * dd,
+          y: ss + 0.5 * hh - 0.2 * aa,
+        };
+      } else if (distanceMetric === 'manhattan') {
+        // Use absolute-difference based axes to reflect L1 influence
+        return {
+          x: Math.abs(a - d) + 0.5 * Math.abs(c - h),
+          y: Math.abs(s - a) + 0.3 * Math.abs(h - d) - 0.2 * Math.abs(c - a),
+        };
+      } else {
+        // cosine: normalize first, then combine
+        const mag = Math.sqrt(a*a + c*c + d*d + s*s + h*h) || 1;
+        const na = a / mag, nc = c / mag, nd = d / mag, ns = s / mag, nh = h / mag;
+        return {
+          x: na + 0.7 * nc - 0.4 * nd,
+          y: ns + 0.6 * nh - 0.2 * na,
+        };
+      }
+    };
+
     const projectedData = userProfiles.map((profile, index) => {
-      const x = profile[0] + profile[1] * 0.5 - profile[2] * 0.3; // Action + Comedy - Drama
-      const y = profile[3] + profile[4] * 0.7 - profile[0] * 0.2; // Sci-Fi + Horror - Action
+      const p = projectPoint(profile);
       return {
-        x: x,
-        y: y,
+        x: p.x,
+        y: p.y,
         user: users[index],
         index: index,
         profile: profile,

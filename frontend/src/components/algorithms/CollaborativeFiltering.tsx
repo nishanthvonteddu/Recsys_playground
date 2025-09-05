@@ -27,6 +27,7 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
   const [selectedUser, setSelectedUser] = useState<number | null>(null);
   const [kValue, setKValue] = useState<number>(3);
   const svgRef = useRef<SVGSVGElement>(null);
+  const zoomBehaviorRef = useRef<d3.ZoomBehavior<Element, unknown> | null>(null);
 
   useEffect(() => {
     if (svgRef.current && data.user_similarity_matrix) {
@@ -47,8 +48,24 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
     const g = svg.append("g")
       .attr("transform", `translate(${margin.left},${margin.top})`);
 
+    // Create zoom layer inside margins; this group will be transformed
+    const zoomLayer = g.append("g").attr("class", "zoom-layer");
+
     const innerWidth = width - margin.left - margin.right;
     const innerHeight = height - margin.top - margin.bottom;
+
+    // Removed axes/scales for a cleaner network view
+
+    // Setup zoom/pan behavior
+    const zoomBehavior = d3.zoom<Element, unknown>()
+      .scaleExtent([0.5, 4])
+      .on("zoom", (event) => {
+        zoomLayer.attr("transform", event.transform.toString());
+      });
+    svg.call(zoomBehavior as any);
+    zoomBehaviorRef.current = zoomBehavior as any;
+
+    // Removed grid and axes
 
     // Create force simulation
     const simulation = d3.forceSimulation()
@@ -75,13 +92,14 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
             source: userKey,
             target: similarUser,
             similarity: topSimilar.similarities[index],
+            distance: 1 - topSimilar.similarities[index],
           });
         });
       }
     }
 
     // Add links to simulation
-    const link = g.append("g")
+    const link = zoomLayer.append("g")
       .selectAll("line")
       .data(links)
       .enter().append("line")
@@ -89,8 +107,19 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
       .attr("stroke-opacity", 0.6)
       .attr("stroke-width", (d: any) => Math.sqrt(d.similarity * 5));
 
+    // Distance labels at link midpoints
+    const linkLabels = zoomLayer
+      .append('g')
+      .attr('class', 'link-labels')
+      .selectAll('text')
+      .data(links)
+      .enter()
+      .append('text')
+      .attr('class', 'link-label')
+      .text((d: any) => d.distance.toFixed(2));
+
     // Add nodes
-    const node = g.append("g")
+    const node = zoomLayer.append("g")
       .selectAll("circle")
       .data(nodes)
       .enter().append("circle")
@@ -101,10 +130,28 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
       .style("cursor", "pointer")
       .on("click", (event, d: any) => {
         setSelectedUser(d.index);
+      })
+      .on('mouseover', function (event, d: any) {
+        crosshairV
+          .attr('x1', d.x)
+          .attr('x2', d.x)
+          .attr('y1', 0)
+          .attr('y2', innerHeight)
+          .style('display', 'block');
+        crosshairH
+          .attr('y1', d.y)
+          .attr('y2', d.y)
+          .attr('x1', 0)
+          .attr('x2', innerWidth)
+          .style('display', 'block');
+      })
+      .on('mouseout', function () {
+        crosshairV.style('display', 'none');
+        crosshairH.style('display', 'none');
       });
 
     // Add labels
-    const label = g.append("g")
+    const label = zoomLayer.append("g")
       .selectAll("text")
       .data(nodes)
       .enter().append("text")
@@ -114,6 +161,17 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
       .attr("font-size", "12px")
       .attr("font-weight", (d: any) => d.isSelected ? "bold" : "normal")
       .attr("fill", (d: any) => d.isSelected ? "#ff6b6b" : "#333");
+
+    // Crosshair guides
+    const crosshairLayer = zoomLayer.append('g').attr('class', 'crosshair');
+    const crosshairV = crosshairLayer
+      .append('line')
+      .attr('class', 'crosshair-line')
+      .style('display', 'none');
+    const crosshairH = crosshairLayer
+      .append('line')
+      .attr('class', 'crosshair-line')
+      .style('display', 'none');
 
     // Update simulation
     simulation.nodes(nodes as any);
@@ -132,7 +190,31 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
       label
         .attr("x", (d: any) => d.x)
         .attr("y", (d: any) => d.y);
+
+      // Position link distance labels at midpoints
+      linkLabels
+        .attr('x', (d: any) => (d.source.x + d.target.x) / 2)
+        .attr('y', (d: any) => (d.source.y + d.target.y) / 2);
     });
+  };
+
+  // Zoom control handlers
+  const handleZoomIn = () => {
+    const svg = d3.select(svgRef.current);
+    const zoom = zoomBehaviorRef.current;
+    if (zoom) svg.transition().duration(200).call(zoom.scaleBy as any, 1.2);
+  };
+
+  const handleZoomOut = () => {
+    const svg = d3.select(svgRef.current);
+    const zoom = zoomBehaviorRef.current;
+    if (zoom) svg.transition().duration(200).call(zoom.scaleBy as any, 1 / 1.2);
+  };
+
+  const handleZoomReset = () => {
+    const svg = d3.select(svgRef.current);
+    const zoom = zoomBehaviorRef.current;
+    if (zoom) svg.transition().duration(200).call(zoom.transform as any, d3.zoomIdentity);
   };
 
   const getSelectedUserInfo = () => {
@@ -181,6 +263,11 @@ const CollaborativeFiltering: React.FC<CollaborativeFilteringProps> = ({
         <div className="network-graph">
           <h4>User Similarity Network</h4>
           <svg ref={svgRef}></svg>
+          <div className="zoom-controls">
+            <button className="zoom-btn" onClick={handleZoomOut}>−</button>
+            <button className="zoom-btn" onClick={handleZoomIn}>+</button>
+            <button className="zoom-btn reset" onClick={handleZoomReset}>Reset</button>
+          </div>
           <div className="graph-legend">
             <div className="legend-item">
               <div className="legend-circle selected"></div>

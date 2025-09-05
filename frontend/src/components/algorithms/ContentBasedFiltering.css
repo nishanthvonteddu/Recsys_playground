@@ -45,6 +45,21 @@
   min-width: 200px;
 }
 
+.toggle {
+  padding: 6px 12px;
+  border-radius: 16px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.toggle.on {
+  background: #22c55e;
+  color: white;
+  border-color: #16a34a;
+}
+
 .visualization-container {
   display: grid;
   grid-template-columns: 2fr 1fr;

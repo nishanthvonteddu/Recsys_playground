@@ -78,6 +78,59 @@
   background: #fafafa;
 }
 
+/* Axes + grid */
+.axis path,
+.axis line {
+  stroke: #94a3b8;
+}
+
+.grid-line {
+  stroke: #e2e8f0;
+  stroke-width: 1px;
+  shape-rendering: crispEdges;
+}
+
+.link-label {
+  font-size: 10px;
+  fill: #0f172a;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px; /* halo for readability */
+  stroke-linejoin: round;
+}
+
+.crosshair-line {
+  stroke: #94a3b8;
+  stroke-dasharray: 4 4;
+  stroke-width: 1px;
+}
+
+/* Zoom controls */
+.zoom-controls {
+  display: inline-flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.zoom-btn {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  min-width: 40px;
+}
+
+.zoom-btn:hover {
+  background: #e2e8f0;
+}
+
+.zoom-btn.reset {
+  min-width: 60px;
+}
+
 .graph-legend {
   display: flex;
   justify-content: center;

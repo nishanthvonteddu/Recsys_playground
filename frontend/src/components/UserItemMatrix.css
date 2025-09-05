@@ -12,7 +12,8 @@
   gap: 15px;
   margin-bottom: 30px;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: center; /* center the whole group */
+  align-items: center;
 }
 
 .control-button {
@@ -34,10 +35,8 @@
   transform: translateY(-2px);
 }
 
-.scenario-buttons {
-  display: flex;
-  gap: 10px;
-}
+/* Flatten the wrapper so all three buttons align in one centered row */
+.scenario-buttons { display: contents; }
 
 .scenario-button {
   background: rgba(255, 255, 255, 0.15);
@@ -78,7 +77,7 @@
 }
 
 .header-cell {
-  padding: 15px 10px;
+  padding: 8px 10px;
   text-align: center;
   font-weight: 700;
   border-radius: 10px;
@@ -89,23 +88,23 @@
 }
 
 .genre-header {
-  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
-  border: 2px solid #cbd5e1;
+  /* Match the visual box with cells below for perfect alignment */
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  height: 44px; /* consistent header height */
 }
 
 .genre-name {
-  font-size: 12px;
-  color: #475569;
-  font-weight: 600;
+  font-size: 13px;
+  color: #1f2937;
+  font-weight: 700;
 }
 
-.genre-icon {
-  font-size: 18px;
-}
+/* Icons removed by design */
+.genre-icon { display: none; }
 
 .matrix-row {
   display: grid;

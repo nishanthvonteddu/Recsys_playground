@@ -52,6 +52,36 @@
   padding: 20px;
 }
 
+/* Target recommendations banner under the tabs */
+.target-recommendations-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ecfeff;
+  border: 1px solid #a5f3fc;
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.target-recommendations-banner .label {
+  font-weight: 700;
+  color: #0e7490;
+}
+
+.target-recommendations-banner .pill {
+  background: #cffafe;
+  color: #0c4a6e;
+  padding: 4px 8px;
+  border-radius: 9999px;
+  font-weight: 600;
+}
+
+.target-recommendations-banner .score {
+  opacity: 0.8;
+  margin-left: 6px;
+}
+
 .tab-content {
   height: 100%;
 }

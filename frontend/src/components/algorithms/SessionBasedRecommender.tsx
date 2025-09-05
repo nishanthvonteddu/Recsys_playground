@@ -5,6 +5,7 @@ import './SessionBasedRecommender.css';
 interface SessionBasedRecommenderProps {
   data: {
     transition_matrix: number[][];
+    raw_counts?: number[][];
     genre_names: string[];
   };
   matrix: UserItemMatrixData;
@@ -20,6 +21,9 @@ const SessionBasedRecommender: React.FC<SessionBasedRecommenderProps> = ({
 }) => {
   const [sessionSequence, setSessionSequence] = useState<string[]>([]);
   const [currentRecommendations, setCurrentRecommendations] = useState<{genre: string, probability: number}[]>([]);
+  const [hoverCell, setHoverCell] = useState<{row:number; col:number; x:number; y:number} | null>(null);
+  const hoverTimerRef = React.useRef<number | null>(null);
+  const [showHelp, setShowHelp] = useState<boolean>(false);
 
   const handleGenreClick = (genre: string) => {
     const newSequence = [...sessionSequence, genre];
@@ -44,6 +48,14 @@ const SessionBasedRecommender: React.FC<SessionBasedRecommenderProps> = ({
   const clearSession = () => {
     setSessionSequence([]);
     setCurrentRecommendations([]);
+  };
+
+  const loadExample = () => {
+    const example = [data.genre_names[0], data.genre_names[2], data.genre_names[3]];
+    setSessionSequence(example);
+    // trigger recommendations for last genre
+    const last = example[example.length - 1];
+    handleGenreClick(last);
   };
 
   const getSessionVisualization = () => {
@@ -75,12 +87,18 @@ const SessionBasedRecommender: React.FC<SessionBasedRecommenderProps> = ({
               {row.map((prob, colIndex) => (
                 <div
                   key={colIndex}
-                  className={`matrix-cell ${prob > 0.3 ? 'high' : prob > 0.1 ? 'medium' : 'low'}`}
+                  className={`matrix-cell heat ${prob > 0.3 ? 'high' : prob > 0.1 ? 'medium' : 'low'} ${hoverCell && (hoverCell.row===rowIndex || hoverCell.col===colIndex) ? 'highlight' : ''}`}
                   style={{ 
-                    backgroundColor: `rgba(255, 193, 7, ${prob})`,
+                    backgroundColor: `rgba(59, 130, 246, ${prob})`,
                     color: prob > 0.5 ? 'white' : 'black'
                   }}
                   title={`${data.genre_names[rowIndex]} → ${data.genre_names[colIndex]}: ${prob.toFixed(3)}`}
+                  onMouseEnter={(e)=> {
+                    if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
+                    const x = e.clientX, y = e.clientY;
+                    hoverTimerRef.current = window.setTimeout(()=> setHoverCell({row: rowIndex, col: colIndex, x, y}), 120);
+                  }}
+                  onMouseLeave={()=> { if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current); setHoverCell(null); }}
                 >
                   {prob.toFixed(2)}
                 </div>
@@ -88,6 +106,21 @@ const SessionBasedRecommender: React.FC<SessionBasedRecommenderProps> = ({
             </div>
           ))}
         </div>
+        {hoverCell && (()=>{
+          const i = hoverCell.row, j = hoverCell.col;
+          const prob = data.transition_matrix[i][j];
+          const count = data.raw_counts ? data.raw_counts[i][j] : Math.round(prob * 100);
+          const total = data.raw_counts ? data.raw_counts[i].reduce((s, v)=> s + v, 0) : 100;
+          return (
+            <div className="sb-tooltip" style={{ left: hoverCell.x + 10, top: hoverCell.y + 10 }}>
+              <div className="tt-title">From {data.genre_names[i]} to {data.genre_names[j]}</div>
+              <div className="tt-row">Count(<span className="count">{data.genre_names[i]}→{data.genre_names[j]}</span>) = <span className="count">{count}</span></div>
+              <div className="tt-row">Total(<span className="count">{data.genre_names[i]}</span>) = <span className="count">{total}</span></div>
+              <div className="tt-row">Formula: Count(A→B) / Total(A)</div>
+              <div className="tt-value">= <span className="count">{count}</span> / <span className="count">{total}</span> = <span className="prob">{prob.toFixed(3)}</span></div>
+            </div>
+          );
+        })()}
       </div>
     );
   };
@@ -95,20 +128,20 @@ const SessionBasedRecommender: React.FC<SessionBasedRecommenderProps> = ({
   return (
     <div className="session-based-recommender">
       <div className="algorithm-header">
-        <h3>Session-Based Recommender: The Journey Tracker</h3>
-        <p>Click genre buttons to build an interaction sequence and see transition-based recommendations.</p>
+        <h3>Sequence-Based Recommendations: Discover What Comes Next</h3>
+        <p>Create a journey and see what viewers most often watch next — a quick story of sequences.</p>
       </div>
 
       <div className="session-builder">
-        <h4>Build Your Session</h4>
+        <h4>Create Your Movie Journey</h4>
         <div className="genre-buttons">
           {data.genre_names.map((genre, index) => (
             <button
               key={index}
               onClick={() => handleGenreClick(genre)}
-              className="genre-button"
+              className="genre-button pulse"
             >
-              {genre}
+              🎬 {genre}
             </button>
           ))}
         </div>
@@ -116,6 +149,9 @@ const SessionBasedRecommender: React.FC<SessionBasedRecommenderProps> = ({
         <div className="session-controls">
           <button onClick={clearSession} className="clear-button">
             Clear Session
+          </button>
+          <button onClick={loadExample} className="example-button" title="See a sample journey">
+            See Example
           </button>
         </div>
       </div>
@@ -135,7 +171,7 @@ const SessionBasedRecommender: React.FC<SessionBasedRecommenderProps> = ({
         </div>
 
         <div className="recommendations-panel">
-          <h4>Next Recommendations</h4>
+          <h4>What to Watch Next</h4>
           {currentRecommendations.length > 0 ? (
             <div className="recommendations-list">
               {currentRecommendations.map((rec, index) => (
@@ -144,6 +180,11 @@ const SessionBasedRecommender: React.FC<SessionBasedRecommenderProps> = ({
                   <div className="recommendation-probability">
                     {(rec.probability * 100).toFixed(1)}%
                   </div>
+                  {sessionSequence.length > 0 && (
+                    <div className="rec-arrow" title={`From ${sessionSequence[sessionSequence.length-1]} to ${rec.genre}`}>
+                      {sessionSequence[sessionSequence.length-1]} → {rec.genre}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -160,14 +201,20 @@ const SessionBasedRecommender: React.FC<SessionBasedRecommenderProps> = ({
       </div>
 
       <div className="algorithm-explanation">
-        <h4>How Session-Based Recommendation Works:</h4>
-        <ol>
-          <li><strong>Session Tracking:</strong> Records user's interaction sequence in real-time</li>
-          <li><strong>Transition Modeling:</strong> Learns patterns of how users move between different genres</li>
-          <li><strong>Next-Item Prediction:</strong> Uses transition probabilities to predict what user might interact with next</li>
-          <li><strong>Context Awareness:</strong> Considers the entire session context, not just individual preferences</li>
-          <li><strong>Dynamic Adaptation:</strong> Recommendations change based on the current session path</li>
-        </ol>
+        <button className="toggle-help" onClick={()=> setShowHelp(v=> !v)}>
+          {showHelp ? 'Hide' : 'Show'} How This Works
+        </button>
+        {showHelp && (
+          <div className="help-content">
+            <h4>How Sequence-Based Recommendations Work</h4>
+            <ul>
+              <li>This recommender looks at patterns in viewing sequences.</li>
+              <li>It predicts what you might watch based on what you just watched.</li>
+              <li>The system learns common transitions among all viewers.</li>
+            </ul>
+            <div className="story-example">Example: Action → Sci‑Fi → ? We look at the transition probabilities from Sci‑Fi to decide what comes next.</div>
+          </div>
+        )}
       </div>
     </div>
   );

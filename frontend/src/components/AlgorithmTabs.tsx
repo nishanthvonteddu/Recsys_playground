@@ -114,6 +114,47 @@ const AlgorithmTabs: React.FC<AlgorithmTabsProps> = ({
     }
   };
 
+  const renderTargetRecommendationsForActive = () => {
+    if (!recSysData) return null;
+    const pickTop = (scores: number[] | undefined | null) => {
+      if (!scores) return [] as { label: string; score: number }[];
+      return scores
+        .map((s, i) => ({ i, s }))
+        .sort((a, b) => b.s - a.s)
+        .slice(0, 3)
+        .map(({ i, s }) => ({ label: genres[i], score: s }));
+    };
+    let items: { label: string; score: number }[] = [];
+    switch (activeTab) {
+      case 'collaborative':
+        items = pickTop(recSysData.collaborative.recommendations_for_target?.scores);
+        break;
+      case 'content-based':
+        items = pickTop(recSysData.content_based.recommendations_for_target?.scores);
+        break;
+      case 'matrix-factorization':
+        items = pickTop(recSysData.matrix_factorization.recommendations_for_target?.scores);
+        break;
+      case 'hybrid':
+        items = pickTop(recSysData.hybrid.recommendations_for_target?.scores);
+        break;
+      case 'session-based':
+        items = pickTop(recSysData.session_based.recommendations_for_target?.scores);
+        break;
+    }
+    if (!items.length) return null;
+    return (
+      <div className="target-recommendations-banner">
+        <span className="label">Top picks for target user:</span>
+        {items.map((it, idx) => (
+          <span key={idx} className="pill">
+            {it.label} <span className="score">{it.score.toFixed(2)}</span>
+          </span>
+        ))}
+      </div>
+    );
+  };
+
   return (
     <div className="algorithm-tabs">
       <div className="tab-header">
@@ -130,6 +171,7 @@ const AlgorithmTabs: React.FC<AlgorithmTabsProps> = ({
       </div>
       
       <div className="tab-content-container">
+        {renderTargetRecommendationsForActive()}
         {renderActiveTab()}
       </div>
     </div>

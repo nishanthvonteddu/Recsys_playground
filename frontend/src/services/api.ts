@@ -10,10 +10,11 @@ const api = axios.create({
   },
 });
 
-export const calculateRecommendations = async (matrix: UserItemMatrixData): Promise<RecSysData> => {
+export const calculateRecommendations = async (matrix: UserItemMatrixData, targetUser?: number): Promise<RecSysData> => {
   try {
     const response = await api.post('/calculate', {
       matrix: matrix,
+      target_user: typeof targetUser === 'number' ? targetUser : undefined,
     });
     return response.data;
   } catch (error) {

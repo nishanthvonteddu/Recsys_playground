@@ -23,8 +23,8 @@ const UserItemMatrix: React.FC<UserItemMatrixProps> = ({
     const newMatrix = matrix.map(row => [...row]);
     const numValue = value === '' ? null : parseInt(value, 10);
     
-    // Validate input (1-5 or empty)
-    if (numValue === null || (numValue >= 1 && numValue <= 5)) {
+    // Validate input (0-5 or empty)
+    if (numValue === null || (numValue >= 0 && numValue <= 5)) {
       newMatrix[userIndex][genreIndex] = numValue;
       onChange(newMatrix);
     }
@@ -32,7 +32,7 @@ const UserItemMatrix: React.FC<UserItemMatrixProps> = ({
 
   const getCellColor = (value: number | null): string => {
     if (value === null) return '#f8fafc';
-    const intensity = (value - 1) / 4; // Normalize to 0-1
+    const intensity = value / 5; // Normalize to 0-1 for 0-5 scale
     // Modern gradient: purple to blue to green
     if (intensity < 0.33) return `hsl(280, 60%, ${85 - intensity * 20}%)`;
     if (intensity < 0.66) return `hsl(220, 70%, ${75 - intensity * 15}%)`;
@@ -46,7 +46,7 @@ const UserItemMatrix: React.FC<UserItemMatrixProps> = ({
 
   const getBarWidth = (value: number | null): string => {
     if (value === null) return '0%';
-    return `${((value - 1) / 4) * 100}%`;
+    return `${(value / 5) * 100}%`;
   };
 
   return (
@@ -79,13 +79,6 @@ const UserItemMatrix: React.FC<UserItemMatrixProps> = ({
             {genres.map((genre, index) => (
               <div key={index} className="header-cell genre-header">
                 <span className="genre-name">{genre}</span>
-                <div className="genre-icon">
-                  {index === 0 && '🎬'}
-                  {index === 1 && '😄'}
-                  {index === 2 && '🎭'}
-                  {index === 3 && '🚀'}
-                  {index === 4 && '👻'}
-                </div>
               </div>
             ))}
           </div>
@@ -113,9 +106,9 @@ const UserItemMatrix: React.FC<UserItemMatrixProps> = ({
                     </div>
                     <input
                       type="number"
-                      min="1"
+                      min="0"
                       max="5"
-                      value={value || ''}
+                      value={value === null ? '' : value}
                       onChange={(e) => handleCellChange(userIndex, genreIndex, e.target.value)}
                       className="rating-input"
                       placeholder="?"

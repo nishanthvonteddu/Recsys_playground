@@ -19,8 +19,9 @@ app.add_middleware(
 )
 
 class UserItemMatrix(BaseModel):
-    matrix: List[List[Optional[int]]]  # 10x5 matrix with values 1-5 or None
+    matrix: List[List[Optional[int]]]  # 5x5 matrix with values 1-5 or None
     scenario: Optional[str] = None
+    target_user: Optional[int] = None  # 0-based index of targeted user
 
 class RecSysResponse(BaseModel):
     collaborative: Dict[str, Any]
@@ -33,7 +34,7 @@ def preprocess_matrix(matrix: List[List[Optional[int]]]) -> np.ndarray:
     """Convert matrix to numpy array, replacing None with 0"""
     return np.array([[val if val is not None else 0 for val in row] for row in matrix])
 
-def collaborative_filtering(matrix: np.ndarray) -> Dict[str, Any]:
+def collaborative_filtering(matrix: np.ndarray, target_user: Optional[int] = None, k: int = 3) -> Dict[str, Any]:
     """Calculate collaborative filtering results"""
     # Calculate user-user similarity matrix
     user_similarity = cosine_similarity(matrix)
@@ -42,29 +43,60 @@ def collaborative_filtering(matrix: np.ndarray) -> Dict[str, Any]:
     top_similar_users = {}
     for i in range(len(user_similarity)):
         # Get indices sorted by similarity (excluding self)
-        similar_indices = np.argsort(user_similarity[i])[::-1][1:4]  # Top 3 (since we only have 5 users)
+        similar_indices = np.argsort(user_similarity[i])[::-1][1:k+1]
         top_similar_users[f"user_{chr(65+i)}"] = {  # A, B, C, D, E
             "similar_users": [f"user_{chr(65+idx)}" for idx in similar_indices],
             "similarities": user_similarity[i][similar_indices].tolist()
         }
-    
+    # Targeted recommendations using weighted neighbor ratings
+    recommendations_for_target = None
+    if target_user is not None and 0 <= target_user < matrix.shape[0]:
+        sims = user_similarity[target_user].copy()
+        sims[target_user] = 0  # exclude self
+        neighbor_idx = sims.argsort()[::-1][:k]
+        neighbor_sims = sims[neighbor_idx]
+        # Weighted average of neighbor ratings per genre
+        neighbor_ratings = matrix[neighbor_idx]  # k x items
+        if neighbor_sims.sum() > 0:
+            scores = (neighbor_ratings.T @ neighbor_sims) / (neighbor_sims.sum())
+        else:
+            scores = neighbor_ratings.mean(axis=0)
+        # Provide top genres and raw scores
+        recommendations_for_target = {
+            "target_user": f"user_{chr(65+target_user)}",
+            "scores": scores.tolist(),
+            "neighbors": [f"user_{chr(65+i)}" for i in neighbor_idx],
+            "neighbor_similarities": neighbor_sims.tolist(),
+        }
     return {
         "user_similarity_matrix": user_similarity.tolist(),
-        "top_similar_users": top_similar_users
+        "top_similar_users": top_similar_users,
+        "recommendations_for_target": recommendations_for_target,
     }
 
-def content_based_filtering(matrix: np.ndarray) -> Dict[str, Any]:
+def content_based_filtering(matrix: np.ndarray, target_user: Optional[int] = None) -> Dict[str, Any]:
     """Calculate content-based filtering results"""
     # For content-based, we'll use the original matrix as user profiles
     # and calculate genre similarities
     genre_similarity = cosine_similarity(matrix.T)  # Transpose for genre-genre similarity
     
+    # Targeted recommendations by propagating user's profile over genre similarity
+    recommendations_for_target = None
+    if target_user is not None and 0 <= target_user < matrix.shape[0]:
+        user_profile = matrix[target_user]  # length items
+        # Score each genre by similarity-weighted sum with user's profile
+        scores = genre_similarity @ user_profile
+        recommendations_for_target = {
+            "target_user": f"user_{chr(65+target_user)}",
+            "scores": scores.tolist(),
+        }
     return {
         "user_genre_matrix": matrix.tolist(),
-        "genre_similarity_matrix": genre_similarity.tolist()
+        "genre_similarity_matrix": genre_similarity.tolist(),
+        "recommendations_for_target": recommendations_for_target,
     }
 
-def matrix_factorization(matrix: np.ndarray, n_factors: int = 3) -> Dict[str, Any]:
+def matrix_factorization(matrix: np.ndarray, n_factors: int = 3, target_user: Optional[int] = None) -> Dict[str, Any]:
     """Calculate matrix factorization results"""
     # Use NMF for matrix factorization
     model = NMF(n_components=n_factors, random_state=42)
@@ -74,18 +106,25 @@ def matrix_factorization(matrix: np.ndarray, n_factors: int = 3) -> Dict[str, An
     # Reconstruct the matrix
     reconstructed = np.dot(user_factors, genre_factors)
     
+    recommendations_for_target = None
+    if target_user is not None and 0 <= target_user < matrix.shape[0]:
+        recommendations_for_target = {
+            "target_user": f"user_{chr(65+target_user)}",
+            "scores": reconstructed[target_user].tolist(),
+        }
     return {
         "user_factors": user_factors.tolist(),
         "genre_factors": genre_factors.tolist(),
         "reconstructed_matrix": reconstructed.tolist(),
-        "n_factors": n_factors
+        "n_factors": n_factors,
+        "recommendations_for_target": recommendations_for_target,
     }
 
-def hybrid_recommendation(matrix: np.ndarray, collaborative_weight: float = 0.7) -> Dict[str, Any]:
+def hybrid_recommendation(matrix: np.ndarray, collaborative_weight: float = 0.7, target_user: Optional[int] = None) -> Dict[str, Any]:
     """Calculate hybrid recommendation results"""
     # Get collaborative and content-based results
-    collab_results = collaborative_filtering(matrix)
-    content_results = content_based_filtering(matrix)
+    collab_results = collaborative_filtering(matrix, target_user=target_user)
+    content_results = content_based_filtering(matrix, target_user=target_user)
     
     # Simple hybrid: weighted combination
     user_similarity = np.array(collab_results["user_similarity_matrix"])
@@ -94,34 +133,73 @@ def hybrid_recommendation(matrix: np.ndarray, collaborative_weight: float = 0.7)
     # This is a simplified hybrid approach
     hybrid_scores = collaborative_weight * user_similarity + (1 - collaborative_weight) * np.mean(genre_similarity)
     
+    # Targeted hybrid scores: average of available targeted scores
+    recommendations_for_target = None
+    if target_user is not None and 0 <= target_user < matrix.shape[0]:
+        collab_scores = None
+        if collab_results.get("recommendations_for_target"):
+            collab_scores = np.array(collab_results["recommendations_for_target"]["scores"])
+        content_scores = None
+        if content_results.get("recommendations_for_target"):
+            content_scores = np.array(content_results["recommendations_for_target"]["scores"])
+        if collab_scores is not None and content_scores is not None:
+            hybrid_target = collaborative_weight * collab_scores + (1 - collaborative_weight) * content_scores
+        elif collab_scores is not None:
+            hybrid_target = collab_scores
+        elif content_scores is not None:
+            hybrid_target = content_scores
+        else:
+            hybrid_target = None
+        if hybrid_target is not None:
+            recommendations_for_target = {
+                "target_user": f"user_{chr(65+target_user)}",
+                "scores": hybrid_target.tolist(),
+            }
     return {
         "collaborative_weight": collaborative_weight,
         "content_weight": 1 - collaborative_weight,
         "hybrid_scores": hybrid_scores.tolist(),
         "collaborative_component": collab_results,
-        "content_component": content_results
+        "content_component": content_results,
+        "recommendations_for_target": recommendations_for_target,
     }
 
-def session_based_recommendation(matrix: np.ndarray) -> Dict[str, Any]:
-    """Calculate session-based recommendation results"""
-    # Create transition probability matrix between genres
-    # This is a simplified approach - in reality, this would be based on user sessions
-    genre_transitions = np.zeros((5, 5))  # 5 genres
-    
-    # Simple transition probabilities (this would be learned from actual session data)
-    for i in range(5):
-        for j in range(5):
-            if i != j:
-                genre_transitions[i][j] = np.random.random() * 0.3  # Random transitions
-            else:
-                genre_transitions[i][j] = 0.4  # Stay in same genre
-    
-    # Normalize rows
-    genre_transitions = genre_transitions / genre_transitions.sum(axis=1, keepdims=True)
-    
+def session_based_recommendation(matrix: np.ndarray, target_user: Optional[int] = None) -> Dict[str, Any]:
+    """Calculate session-based recommendation results.
+    Returns both raw transition counts and normalized probabilities for tooltips.
+    """
+    n_genres = 5
+    rng = np.random.default_rng(42)
+
+    # Create a synthetic raw count matrix and derive probabilities by row-normalization
+    raw_counts = np.zeros((n_genres, n_genres), dtype=int)
+    for i in range(n_genres):
+        base = rng.integers(30, 60)
+        row = rng.integers(5, 35, size=n_genres)
+        row[i] = base  # favor staying same a bit
+        raw_counts[i] = row
+
+    # Convert to probabilities
+    row_sums = raw_counts.sum(axis=1, keepdims=True).astype(float)
+    row_sums[row_sums == 0] = 1.0
+    genre_transitions = raw_counts / row_sums
+
+    # For targeted user, use their top-rated genre as current state
+    recommendations_for_target = None
+    if target_user is not None and 0 <= target_user < matrix.shape[0]:
+        user_ratings = matrix[target_user]
+        top_genre_idx = int(np.argmax(user_ratings))
+        next_probs = genre_transitions[top_genre_idx]
+        recommendations_for_target = {
+            "target_user": f"user_{chr(65+target_user)}",
+            "from_genre_index": top_genre_idx,
+            "scores": next_probs.tolist(),
+        }
     return {
         "transition_matrix": genre_transitions.tolist(),
-        "genre_names": ["Action", "Comedy", "Drama", "Sci-Fi", "Horror"]
+        "raw_counts": raw_counts.tolist(),
+        "genre_names": ["Action", "Comedy", "Drama", "Sci-Fi", "Horror"],
+        "recommendations_for_target": recommendations_for_target,
     }
 
 @app.get("/")
@@ -140,11 +218,12 @@ async def calculate_recommendations(data: UserItemMatrix):
         matrix = preprocess_matrix(data.matrix)
         
         # Calculate all recommendation algorithms
-        collab_results = collaborative_filtering(matrix)
-        content_results = content_based_filtering(matrix)
-        mf_results = matrix_factorization(matrix)
-        hybrid_results = hybrid_recommendation(matrix)
-        session_results = session_based_recommendation(matrix)
+        target_idx = data.target_user if data.target_user is not None else None
+        collab_results = collaborative_filtering(matrix, target_user=target_idx)
+        content_results = content_based_filtering(matrix, target_user=target_idx)
+        mf_results = matrix_factorization(matrix, target_user=target_idx)
+        hybrid_results = hybrid_recommendation(matrix, target_user=target_idx)
+        session_results = session_based_recommendation(matrix, target_user=target_idx)
         
         return RecSysResponse(
             collaborative=collab_results,
